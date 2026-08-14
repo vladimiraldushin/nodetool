@@ -3,6 +3,7 @@ import {
   BORDER_RADIUS,
   Caption,
   Divider,
+  EditorButton,
   FlexColumn,
   FlexRow,
   Popover,
@@ -53,8 +54,16 @@ const actionButtonSx = {
 } as const;
 
 const DIVIDER_SX = { mx: 0.5, my: 0.5 } as const;
-const CAPTION_SX = { textTransform: "uppercase", letterSpacing: "0.08em" } as const;
-const ARRANGE_BUTTON_SX = { ...actionButtonSx, width: "auto", px: 0.5 } as const;
+const CAPTION_SX = {
+  textTransform: "uppercase",
+  letterSpacing: "0.08em"
+} as const;
+const ARRANGE_BUTTON_SX = {
+  ...actionButtonSx,
+  width: "auto",
+  px: 0.5
+} as const;
+const RUN_VARIANT_COUNTS = [1, 2, 3] as const;
 
 // getShortcutTooltip returns the raw slug when no shortcut is registered for it
 // (e.g. runSelected, distributeVertical). Fall back to the human-readable label
@@ -101,26 +110,47 @@ const SelectionActionToolbar: React.FC<SelectionActionToolbarProps> = memo(
       null
     );
     const arrangeOpen = Boolean(arrangeAnchor);
+    const [runVariantsAnchor, setRunVariantsAnchor] =
+      useState<HTMLElement | null>(null);
+    const runVariantsOpen = Boolean(runVariantsAnchor);
 
     const canArrange = selectedCount >= 2;
 
     const openArrange = useCallback((event: React.MouseEvent<HTMLElement>) => {
+      setRunVariantsAnchor(null);
       setArrangeAnchor(event.currentTarget);
     }, []);
     const closeArrange = useCallback(() => setArrangeAnchor(null), []);
+    const openRunVariants = useCallback(
+      (event: React.MouseEvent<HTMLElement>) => {
+        setArrangeAnchor(null);
+        setRunVariantsAnchor(event.currentTarget);
+      },
+      []
+    );
+    const closeRunVariants = useCallback(() => setRunVariantsAnchor(null), []);
+    const runVariants = useCallback(
+      (count: (typeof RUN_VARIANT_COUNTS)[number]) => {
+        closeRunVariants();
+        void runSelectedNodes(count);
+      },
+      [closeRunVariants, runSelectedNodes]
+    );
 
     const handleKeyDown = useCallback(
       (event: React.KeyboardEvent) => {
         if (event.key !== "Escape") {
           return;
         }
-        if (arrangeOpen) {
+        if (runVariantsOpen) {
+          closeRunVariants();
+        } else if (arrangeOpen) {
           closeArrange();
         } else {
           onClose?.();
         }
       },
-      [arrangeOpen, closeArrange, onClose]
+      [arrangeOpen, closeArrange, closeRunVariants, onClose, runVariantsOpen]
     );
 
     const horizontalAlign = useMemo<ToolbarAction[]>(
@@ -291,7 +321,26 @@ const SelectionActionToolbar: React.FC<SelectionActionToolbarProps> = memo(
         <Divider orientation="vertical" flexItem sx={DIVIDER_SX} />
 
         {primaryActions.map((button) => (
-          <ActionButton key={button.slug} button={button} />
+          <React.Fragment key={button.slug}>
+            <ActionButton button={button} />
+            {button.slug === "runSelected" && (
+              <ToolbarIconButton
+                icon={<ArrowDropDown fontSize="small" />}
+                tooltip="Run selected 1–3 times"
+                ariaLabel="Run variants"
+                onClick={openRunVariants}
+                active={runVariantsOpen}
+                variant={runVariantsOpen ? "primary" : "default"}
+                disabled={button.disabled}
+                size="small"
+                nodrag
+                tooltipPlacement="top"
+                aria-haspopup="dialog"
+                aria-expanded={runVariantsOpen}
+                sx={actionButtonSx}
+              />
+            )}
+          </React.Fragment>
         ))}
 
         <Divider orientation="vertical" flexItem sx={DIVIDER_SX} />
@@ -306,11 +355,7 @@ const SelectionActionToolbar: React.FC<SelectionActionToolbarProps> = memo(
           paperSx={{ mt: 0.5 }}
         >
           <FlexColumn gap={1} padding={1.5}>
-            <Caption
-              size="smaller"
-              color="muted"
-              sx={CAPTION_SX}
-            >
+            <Caption size="smaller" color="muted" sx={CAPTION_SX}>
               Align
             </Caption>
             <FlexRow gap={0.5} align="center">
@@ -321,11 +366,7 @@ const SelectionActionToolbar: React.FC<SelectionActionToolbarProps> = memo(
                   placement="bottom"
                 />
               ))}
-              <Divider
-                orientation="vertical"
-                flexItem
-                sx={DIVIDER_SX}
-              />
+              <Divider orientation="vertical" flexItem sx={DIVIDER_SX} />
               {verticalAlign.map((button) => (
                 <ActionButton
                   key={button.slug}
@@ -335,11 +376,7 @@ const SelectionActionToolbar: React.FC<SelectionActionToolbarProps> = memo(
               ))}
             </FlexRow>
 
-            <Caption
-              size="smaller"
-              color="muted"
-              sx={CAPTION_SX}
-            >
+            <Caption size="smaller" color="muted" sx={CAPTION_SX}>
               Distribute
             </Caption>
             <FlexRow gap={0.5} align="center">
@@ -351,6 +388,35 @@ const SelectionActionToolbar: React.FC<SelectionActionToolbarProps> = memo(
                 />
               ))}
             </FlexRow>
+          </FlexColumn>
+        </Popover>
+
+        <Popover
+          open={runVariantsOpen}
+          anchorEl={runVariantsAnchor}
+          onClose={closeRunVariants}
+          placement="bottom-center"
+          paperSx={{ mt: 0.5 }}
+        >
+          <FlexColumn
+            role="dialog"
+            aria-label="Run variants"
+            gap={0.5}
+            padding={1}
+          >
+            <Caption size="smaller" color="muted" sx={CAPTION_SX}>
+              Variants
+            </Caption>
+            {RUN_VARIANT_COUNTS.map((count) => (
+              <EditorButton
+                key={count}
+                aria-label={`Run ${count} ${count === 1 ? "variant" : "variants"}`}
+                onClick={() => runVariants(count)}
+                sx={{ justifyContent: "flex-start" }}
+              >
+                {count}× sequential
+              </EditorButton>
+            ))}
           </FlexColumn>
         </Popover>
       </FlexRow>

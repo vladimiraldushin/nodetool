@@ -93,12 +93,45 @@ describe("SelectionActionToolbar", () => {
     const user = userEvent.setup();
     renderWithTheme(<SelectionActionToolbar visible={true} />);
 
-    await user.click(screen.getByRole("button", { name: /run selected/i }));
+    await user.click(screen.getByRole("button", { name: /^run selected$/i }));
 
     expect(runSelectedNodes).toHaveBeenCalledTimes(1);
     // The handler must call runSelectedNodes() with no args — passing the
     // MouseEvent as a run count would make it a silent no-op.
     expect(runSelectedNodes.mock.calls[0]).toHaveLength(0);
+  });
+
+  it("offers one to three sequential variant runs", async () => {
+    const user = userEvent.setup();
+    renderWithTheme(<SelectionActionToolbar visible={true} />);
+
+    const trigger = screen.getByRole("button", { name: /run variants/i });
+    expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(trigger);
+
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByRole("dialog", { name: /run variants/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /run 1 variant$/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /run 2 variants$/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /run 3 variants$/i })
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /run 3 variants$/i }));
+
+    expect(runSelectedNodes).toHaveBeenCalledTimes(1);
+    expect(runSelectedNodes).toHaveBeenCalledWith(3);
+    expect(
+      screen.queryByRole("button", { name: /run 3 variants$/i })
+    ).not.toBeInTheDocument();
   });
 
   it("keeps align and distribute tools in an Arrange submenu", async () => {
