@@ -1,6 +1,9 @@
 name: Build Timeweb image
 
 on:
+  push:
+    branches:
+      - deploy/timeweb-nodetool
   workflow_dispatch:
 
 permissions:
